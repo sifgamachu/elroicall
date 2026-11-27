@@ -1,16 +1,20 @@
 import { ArrowUpRight, Gift, Heart, ListChecks, Shuffle } from 'lucide-react';
-import { HATPULL_BANNER_URL, HATPULL_HOME_URL } from '@/lib/hatpull';
+import { HATPULL_APP_STORE_URL, HATPULL_BANNER_URL, HATPULL_HOME_URL } from '@/lib/hatpull';
 import '@/secret-santa-promotion.css';
 
 export function SecretSantaNotice() {
   return (
     <aside className="elroi-secret-santa-notice" aria-label="Secret Santa gift exchange">
-      <a href={HATPULL_BANNER_URL} target="_blank" rel="noopener noreferrer">
+      <div className="elroi-secret-santa-notice-inner">
         <Gift size={21} aria-hidden="true" />
-        <span><strong>Secret Santa Gift Exchange</strong><span className="elroi-secret-santa-notice-detail"> · Free with Hatpull</span></span>
-        <span className="elroi-secret-santa-notice-cta">Start your exchange <ArrowUpRight size={16} aria-hidden="true" /></span>
-        <span className="sr-only"> (opens Hatpull in a new tab)</span>
-      </a>
+        <span><strong>Secret Santa with Hatpull</strong><span className="elroi-secret-santa-notice-detail"> · Free gift exchanges &amp; wish lists</span></span>
+        <div className="elroi-secret-santa-notice-actions">
+          <a className="elroi-secret-santa-download" href={HATPULL_APP_STORE_URL}>
+            Get Hatpull for iPhone &amp; iPad <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+          <span className="elroi-secret-santa-platforms">US App Store · <a href={HATPULL_BANNER_URL} target="_blank" rel="noopener noreferrer">Use the website<span className="sr-only"> (opens Hatpull in a new tab)</span></a></span>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -37,6 +41,8 @@ export default function SecretSantaPromotion() {
           <span className="sr-only"> (opens Hatpull in a new tab)</span>
         </a>
         <p>Free to organize · Opens Hatpull</p>
+        <a className="elroi-secret-santa-app-link" href={HATPULL_APP_STORE_URL}>Download Hatpull for iPhone &amp; iPad ↗</a>
+        <p>Free in the US App Store</p>
         <p>Another tool from Teregna LLC</p>
       </div>
     </aside>
