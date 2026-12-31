@@ -5,6 +5,7 @@ import { CheckCircle2, Clapperboard, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getMediaLibrary } from "@/lib/media-library";
 import { MEDIA_ARTWORK, canPlayMedia, type MediaItem } from "@/lib/media-model";
+import { appSignInUrl } from "@/lib/app-signin-return";
 
 function youtubeId(raw: string) {
   try {
@@ -65,8 +66,8 @@ export default function MediaStudio({
             ? "Posting is available to the Elroi Calls publishing account."
             : "Sign in with the Elroi Calls publishing account to upload and release videos."}
         </p>
-        <Link className="erc-button erc-button-gold" to="/account/?mode=signin">
-          Sign in
+        <Link className="erc-button erc-button-gold" to={session ? "/account/" : appSignInUrl("/app/studio/")}>
+          {session ? "Open account" : "Sign in"}
         </Link>
       </div>
     );

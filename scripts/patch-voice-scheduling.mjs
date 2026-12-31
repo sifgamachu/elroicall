@@ -1,18 +1,15 @@
 // Pure in-memory patch: the legacy deployed source contains secrets and must never be committed.
 // Deployment retrieves the current native Edge source and applies this reviewed adapter.
+import { sanitizeLegacyVoiceCredentials } from './voice-source-safety.mjs';
+
 export function patchVoiceScheduling(source){
  if(source.includes('PHONE_SCHEDULING_INSTRUCTIONS'))throw Error('Voice scheduling adapter is already installed');
+ source=sanitizeLegacyVoiceCredentials(source);
  const replace=(before,after)=>{
   if(source.split(before).length!==2)throw Error('Voice source changed; review the patch anchor before deployment');
   source=source.replace(before,after);
  };
- // A safe redeployment requires these values in Functions Secrets first.
- // Never persist the legacy embedded credentials again, even in a native deployment.
- const token=source.match(/^const TOKEN = "[^"\n]+";$/m)?.[0];
- const anthropic=source.match(/^const ANTHROPIC_KEY = Deno\.env\.get\("ANTHROPIC_API_KEY"\) \?\? "[^"\n]+";$/m)?.[0];
- if(!token||!anthropic)throw Error('Credential configuration changed; review before deployment');
- replace(token,'const TOKEN = Deno.env.get("VOICE_ROUTE_TOKEN") ?? "";');
- replace(anthropic,'const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";');
+ // A safe redeployment requires the scrubbed values in Functions Secrets first.
  replace('if (url.searchParams.get("token") !== TOKEN) {','if (!TOKEN || url.searchParams.get("token") !== TOKEN) {');
  source='import { PHONE_SCHEDULING_INSTRUCTIONS, PHONE_SCHEDULING_TOOLS, phoneSchedulingTurn } from "./phone-scheduling.ts";\n'+source;
  replace('    handoffSent: boolean;','    handoffSent: boolean;\n    phoneDraft?: string;');

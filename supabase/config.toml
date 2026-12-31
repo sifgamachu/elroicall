@@ -4,6 +4,11 @@ verify_jwt = false
 [functions.portal]
 verify_jwt = true
 
+# The handler verifies the bearer with Auth, checks its live session, and requires
+# recent authentication and explicit confirmation before preparing deletion.
+[functions.account-deletion]
+verify_jwt = false
+
 # Free films use the public catalog; member playback verifies Auth and the store
 # entitlement inside the handler before signing any private media URL.
 [functions.media-access]

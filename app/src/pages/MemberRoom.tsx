@@ -14,6 +14,7 @@ import { useDraft } from '@/lib/draft';
 import { continuationDraft } from '@/lib/continuity';
 import { supabase } from '@/lib/supabase';
 import { authLinkError } from '@/lib/account-auth';
+import { appReturnFromSearch, rememberAppReturn, takeAppReturn } from '@/lib/app-signin-return';
 import { watchAccountSession } from '@/lib/account-session';
 import { getPortalMember, portalRequest, type PortalMember } from '@/lib/portal';
 import { CONTENT_TYPES, journeyName, planLabel, schedulingRequest, VOICES, type CallPlan } from '@/lib/scheduled-calls';
@@ -42,6 +43,9 @@ export default function MemberRoom(){
   const [busy,setBusy]=useState('');const [pendingPause,setPendingPause]=useState('');
   const sequence=useRef(0);const accountId=useRef<string|null>(null);const acting=useRef(false);
   useEffect(()=>{
+    try { rememberAppReturn(window.sessionStorage,location.search); } catch { /* Optional navigation metadata. */ }
+  },[location.search]);
+  useEffect(()=>{
     const generation=sequence;
     const stop=watchAccountSession(supabase.auth,(next,accountChanged)=>{
       const owner=next?.user.id||null;
@@ -53,6 +57,13 @@ export default function MemberRoom(){
     },()=>{setAuthLoading(false);setActionError('We could not restore your session. Sign in again to continue.');});
     return()=>{generation.current++;stop();};
   },[]);
+  useEffect(()=>{
+    if(authLoading || !session)return;
+    let remembered:string|null=null;
+    try { remembered=takeAppReturn(window.sessionStorage); } catch { /* Direct safe return still works without storage. */ }
+    const destination=appReturnFromSearch(location.search)||remembered;
+    if(destination)navigate(destination,{replace:true});
+  },[authLoading,session,location.search,navigate]);
   const refresh=useCallback(async()=>{
     if(!session || accountId.current!==session.user.id)return;
     const current=++sequence.current;const owner=session.user.id;
@@ -121,7 +132,7 @@ export default function MemberRoom(){
       {view==='history'&&<section className="dash-card"><SectionHeading title={historyPlan?'History for this call plan':'Your call history'} action={historyPlan?<Link to="/account/?view=history" className="elroi-text-link">Show all calls</Link>:undefined}/><p className="dash-help">Shown in {zone.replaceAll('_',' ')}. A call ending does not prove the lesson was heard in full. “Delivery unconfirmed” is not counted as successful delivery.</p>{shownHistory.length?<HistoryList entries={shownHistory} zone={zone} onContinue={continueHistory}/>:<p className="dash-help">{loading?'Loading history…':memberError||dataError?'Some history is unavailable. Refresh before treating this as an empty history.':historyPlan?'No past calls are recorded for this plan yet.':'No past calls are recorded here yet.'}</p>}</section>}
       {view==='settings'&&<>
         <nav className="flow-settings-nav" aria-label="Preference sections"><a href="#website-password">Website access</a><a href="#calling-preferences">Calling number</a><a href="#calling-identity">Nickname & PIN</a><a href="#call-defaults">Call defaults</a></nav>
-        <div className="dash-settings-grid"><div className="dash-form-stack"><AccountPasswordSettings key={session.user.id} session={session}/><CallingIdentity key={session.user.id} session={session}/></div><div className="dash-form-stack">{member?<MemberControls key={`${session.user.id}-${member.phone}-${member.phone_verified}`} session={session} member={member} onRefresh={refresh}/>:<section className="dash-card" id="calling-preferences"><h2>Calling number</h2><p>{memberError||'Loading your calling number…'}</p><button type="button" className="elroi-text-link" disabled={loading} onClick={()=>void refresh()}>Try again</button></section>}<section id="call-defaults"><p className="dash-help">Your dashboard display name is separate from the nickname you hear on phone calls. Defaults apply only to new schedules.</p>{data?<DashboardPreferences key={`${session.user.id}-${JSON.stringify(data.preferences)}`} session={session} initial={data.preferences} voiceReady={caps?.voice_ready===true} onSaved={async()=>{await refresh();setNotice('Call defaults saved. Existing schedules are unchanged.');}}/>:<p className="dash-help">{dataError||'Loading your call defaults…'}</p>}</section><details className="flow-details dash-card"><summary>Optional text-message sign-in</summary><p className="dash-help">This is an optional way to open your website account. It is separate from the verified number used to receive calls.</p><PhoneSignInSettings key={session.user.id} session={session}/></details><section className="dash-card"><SectionHeading title="Your account"/><p className="dash-account-email"><Mail size={17}/>{session.user.email||'Phone sign-in account'}</p><div className="dash-account-links"><Link to="/privacy/">Privacy policy</Link><Link to="/terms/">Terms</Link></div><button type="button" className="elroi-text-link" disabled={Boolean(busy)} onClick={()=>void signOut()}><LogOut size={16}/><span>Sign out of this device</span></button></section></div></div>
+        <div className="dash-settings-grid"><div className="dash-form-stack"><AccountPasswordSettings key={session.user.id} session={session}/><CallingIdentity key={session.user.id} session={session}/></div><div className="dash-form-stack">{member?<MemberControls key={`${session.user.id}-${member.phone}-${member.phone_verified}`} session={session} member={member} onRefresh={refresh}/>:<section className="dash-card" id="calling-preferences"><h2>Calling number</h2><p>{memberError||'Loading your calling number…'}</p><button type="button" className="elroi-text-link" disabled={loading} onClick={()=>void refresh()}>Try again</button></section>}<section id="call-defaults"><p className="dash-help">Your dashboard display name is separate from the nickname you hear on phone calls. Defaults apply only to new schedules.</p>{data?<DashboardPreferences key={`${session.user.id}-${JSON.stringify(data.preferences)}`} session={session} initial={data.preferences} voiceReady={caps?.voice_ready===true} onSaved={async()=>{await refresh();setNotice('Call defaults saved. Existing schedules are unchanged.');}}/>:<p className="dash-help">{dataError||'Loading your call defaults…'}</p>}</section><details className="flow-details dash-card"><summary>Optional text-message sign-in</summary><p className="dash-help">This is an optional way to open your website account. It is separate from the verified number used to receive calls.</p><PhoneSignInSettings key={session.user.id} session={session}/></details><section className="dash-card"><SectionHeading title="Your account"/><p className="dash-account-email"><Mail size={17}/>{session.user.email||'Phone sign-in account'}</p><div className="dash-account-links"><a href="/privacy/">Privacy policy</a><a href="/terms/">Terms</a><Link to="/delete-account/">Delete account</Link></div><button type="button" className="elroi-text-link" disabled={Boolean(busy)} onClick={()=>void signOut()}><LogOut size={16}/><span>Sign out of this device</span></button></section></div></div>
       </>}
       <footer className="dash-footer"><span><ShieldCheck size={15}/>Your private El Roi space.</span><Link to="/gift/"><Gift size={15}/>Gift a conversation</Link><a href={PHONE_TEL}>{PHONE_DISPLAY}</a></footer>
     </main></div>

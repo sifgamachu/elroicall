@@ -45,6 +45,7 @@ import { isAppShell, isNativeApp } from "@/lib/native";
 import { youtubePlayerUrl, youtubeWatchUrl } from "@/lib/youtube-player";
 import { registerAppShell } from "@/lib/app-install";
 import { useDraft } from "@/lib/draft";
+import { appSignInUrl } from "@/lib/app-signin-return";
 import AppDock from "@/components/AppDock";
 import AppMembership from "@/components/AppMembership";
 import MediaStudio from "@/components/MediaStudio";
@@ -235,7 +236,7 @@ function AppWorkspace({
               <Crown size={16} /> Elroi Plus
             </Link>
             <Link
-              to={session ? "/app/you/" : "/account/?mode=signin"}
+              to={session ? "/app/you/" : appSignInUrl(tab === "study" ? `/app/study/?day=${day}` : location.pathname)}
               aria-label={session ? "Your account" : "Sign in"}
               className="erc-profile"
             >
@@ -557,7 +558,7 @@ function AppWorkspace({
                       ? "Account overview"
                       : "Sign in or create an account",
                     text: "Your existing Elroi Calls account",
-                    href: session ? "/account/" : "/account/?mode=signin",
+                    href: session ? "/account/" : appSignInUrl("/app/you/"),
                   },
                   {
                     icon: CalendarDays,
@@ -947,6 +948,15 @@ function StudyNote({ day, userId }: { day: number; userId?: string }) {
     );
     setBusy(false);
   }
+  if (!userId)
+    return (
+      <div className="erc-study-note">
+        <p>Sign in before writing a private reflection so you can save it to your account.</p>
+        <Link className="erc-link" to={appSignInUrl(`/app/study/?day=${day}`)}>
+          Sign in and return to day {day}
+        </Link>
+      </div>
+    );
   return (
     <div className="erc-study-note">
       <label htmlFor="study-reflection">Your reflection</label>
@@ -962,20 +972,13 @@ function StudyNote({ day, userId }: { day: number; userId?: string }) {
           setNote(event.target.value);
         }}
       />
-      {userId ? (
-        <button
-          className="erc-button erc-button-quiet"
-          disabled={busy || loading}
-          onClick={() => void save()}
-        >
-          {busy ? "Saving…" : "Save reflection"}
-        </button>
-      ) : (
-        <p className="erc-muted">
-          <Link to="/account/?mode=signin">Sign in</Link> to save reflections to
-          your account.
-        </p>
-      )}
+      <button
+        className="erc-button erc-button-quiet"
+        disabled={busy || loading}
+        onClick={() => void save()}
+      >
+        {busy ? "Saving…" : "Save reflection"}
+      </button>
       <p role="status">{message}</p>
     </div>
   );

@@ -5,28 +5,45 @@ on:
   pull_request:
     paths:
       - "app/**"
+      - "scripts/native-*"
       - ".github/workflows/native-app.yml"
   push:
     branches: [main]
     paths:
       - "app/**"
+      - "scripts/native-*"
       - ".github/workflows/native-app.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Verify native build retry behavior
+        run: node --test scripts/native-android-build.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/gradle.properties
+            app/android/gradle/wrapper/gradle-wrapper.properties
+            app/package-lock.json
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -38,36 +55,79 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Validate and sync app
         working-directory: app
-        run: npm run check && npm test && npm run native:sync
+        # check already builds the web assets; sync only the target platform.
+        run: npm run check && npm test && npx --no-install cap sync android
       - name: Build Android debug APK
         working-directory: app/android
-        run: ./gradlew assembleDebug
+        run: bash ../../scripts/native-android-build.sh
+      - name: Verify Android debug APK
+        working-directory: app/android
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -s "$apk"
+          unzip -tq "$apk"
+          "$sdk_root/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          "$sdk_root/build-tools/36.0.0/aapt" dump badging "$apk" > build/native-build-logs/apk-info.txt
+          grep -Fq "package: name='com.elroicall.app' " build/native-build-logs/apk-info.txt
+          unzip -Z -1 "$apk" > build/native-build-logs/apk-entries.txt
+          for required in AndroidManifest.xml classes.dex assets/public/index.html; do
+            grep -Fxq "$required" build/native-build-logs/apk-entries.txt
+          done
+          (cd "$(dirname "$apk")" && sha256sum app-debug.apk > app-debug.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: elroi-calls-android-debug
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/android/app/build/outputs/apk/debug/app-debug.apk
+            app/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload Android build diagnostics
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: elroi-calls-android-build-logs
+          path: app/android/build/native-build-logs/
+          if-no-files-found: ignore
+          retention-days: 7
 
   ios:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
       - name: Install app dependencies
         working-directory: app
         run: npm ci --ignore-scripts
       - name: Sync app
         working-directory: app
-        run: npm run native:sync
+        run: npm run build && npx --no-install cap sync ios
       - name: Build for iPhone and iPad simulator
         working-directory: app/ios
         run: xcodebuild -project App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath build -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Package Apple simulator app
         working-directory: app/ios
-        run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Debug-iphonesimulator/App.app Elroi-Calls-Apple-Simulator.zip
+        run: |
+          simulator_app=build/Build/Products/Debug-iphonesimulator/App.app
+          test -s "$simulator_app/Info.plist"
+          test -x "$simulator_app/App"
+          test -s "$simulator_app/public/index.html"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$simulator_app/Info.plist")" = com.elroicall.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$simulator_app/Info.plist")" = iPhoneSimulator
+          ditto -c -k --sequesterRsrc --keepParent "$simulator_app" Elroi-Calls-Apple-Simulator.zip
+          unzip -tq Elroi-Calls-Apple-Simulator.zip
+          shasum -a 256 Elroi-Calls-Apple-Simulator.zip > Elroi-Calls-Apple-Simulator.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: elroi-calls-apple-simulator
-          path: app/ios/Elroi-Calls-Apple-Simulator.zip
+          path: |
+            app/ios/Elroi-Calls-Apple-Simulator.zip
+            app/ios/Elroi-Calls-Apple-Simulator.zip.sha256
           if-no-files-found: error
+          compression-level: 0

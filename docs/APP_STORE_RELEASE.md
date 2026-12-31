@@ -1,6 +1,6 @@
 # Elroi Calls — first store release
 
-Prepared October 1, 2026. The web app is available at https://elroicall.com/app/. Android and Apple simulator builds are test builds. No store submission, paid product, or production signing identity has been created.
+Updated December 30, 2026. The web app is available at https://elroicall.com/app/. Android and Apple simulator builds are test builds. The repository and current CI do not configure production distribution signing or submit to either store. Paid memberships remain disabled in the current build.
 
 ## What can be used today
 
@@ -94,7 +94,7 @@ Use App Store Connect and Play Console's current screenshot specifications at up
 | Films                          | Publish media with appropriate rights, accurate passages, titles, and companion study; keep unreleased stories marked coming soon                                                                            |
 | Paid plans, if included        | Final owner-approved prices and product terms, Apple/Google subscription products, RevenueCat offerings/keys/server verification, sandbox purchase and restore tests, and an actual available member catalog |
 
-Apple requires apps that offer account creation to let users initiate deletion within the app. Google requires an in-app deletion path and a web resource for deletion requests. Deletion must cover associated data and disclose any justified retention; deleting only the login is insufficient. Plan this implementation against the existing calls and scheduling data before a store submission.
+Account deletion is now implemented at `/delete-account/` and linked from account preferences. It validates recent sign-in and the current session, pauses future calls, cleans directly account-linked records and private audio, and deletes the Auth account. See [account-deletion.md](account-deletion.md) for the exact scope, retry behavior, and the separate ownership-verified request path for older phone-only records. The public deletion URL is `https://elroicall.com/delete-account/`. Validate the destructive path using an explicitly authorized disposable account before store submission; local tests do not establish store approval.
 
 ## Device smoke test
 

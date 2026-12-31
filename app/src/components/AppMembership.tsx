@@ -10,6 +10,7 @@ import {
   restoreMembership,
 } from "@/lib/native-membership";
 import { isNativeApp } from "@/lib/native";
+import { appSignInUrl } from "@/lib/app-signin-return";
 
 export default function AppMembership({ userId }: { userId?: string }) {
   const [packages, setPackages] = useState<PurchasesPackage[]>([]);
@@ -110,7 +111,7 @@ export default function AppMembership({ userId }: { userId?: string }) {
         ) : !userId ? (
           <Link
             className="erc-button erc-button-gold"
-            to="/account/?mode=signin"
+            to={appSignInUrl("/app/membership/")}
           >
             Sign in to see membership
           </Link>
