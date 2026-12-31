@@ -649,7 +649,11 @@ function AppWorkspace({
           )}
         </main>
         <footer className="erc-footer">
-          <span>Elroi Calls · The God who sees.</span>
+          <span>
+            Elroi Calls · The God who sees.
+            <br />
+            A product of Teregna LLC.
+          </span>
           <div>
             <a
               href="https://elroicall.com/privacy/"

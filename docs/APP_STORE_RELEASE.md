@@ -1,6 +1,6 @@
 # Elroi Calls — first store release
 
-Updated December 30, 2026. The web app is available at https://elroicall.com/app/. Android and Apple simulator builds are test builds. The repository and current CI do not configure production distribution signing or submit to either store. Paid memberships remain disabled in the current build.
+Updated December 31, 2026. The web app is available at https://elroicall.com/app/. Android and Apple simulator builds are test builds. The repository and current CI do not configure production distribution signing or submit to either store. Paid memberships remain disabled in the current build.
 
 ## What can be used today
 
@@ -15,16 +15,22 @@ Updated December 30, 2026. The web app is available at https://elroicall.com/app
 | Subscription                                        | Purchase and restore integration built; no prices or plans are on sale                                                                                        |
 | Existing service                                    | Website, account, written reflection, phone number, scheduling, and dashboard remain connected; calling activation follows the existing service configuration |
 
-## The owner's next step
+## Publisher and organization accounts
 
-Create the developer accounts using the actual publisher's identity:
+The owner confirmed on December 31, 2026 that ElroiCall will operate under **Teregna LLC**, the existing registered company. Elroi Calls remains the app's display name, with its own branding, website, app records, and package identifier. The website's legal pages already identify Teregna LLC as the operator; the app footer and listing below use the same attribution.
+
+Use **Teregna LLC's organization developer accounts** for this release. Reuse existing accounts where available and create a separate Elroi Calls app record within each account. Verify the account's legal entity name and organization status before signing agreements or submitting builds. If enrollment or an account conversion is needed, complete it for the existing company:
 
 - Apple Developer Program: https://developer.apple.com/programs/enroll/
 - Google Play Console setup: https://support.google.com/googleplay/android-developer/answer/6112435
 
-Choose individual/personal or organization based on the real publisher. The website's current legal pages name Teregna LLC; confirm whether that is also the app publisher before completing store records. Enrollment, identity verification, agreements, and registration payments must be completed by the account holder. Keep ownership in those accounts and invite development access rather than sharing credentials.
+Apple's legal seller should match the verified organization identity, **Teregna LLC**. Google Play's legal organization and payment profile must match that company; a developer display name does not replace the legal identity. Keep the existing developer display names unless the account holder specifically changes them. Authorized account administrators complete enrollment, verification, agreements, and any registration payments through the providers' secure settings.
 
-Both projects currently use `com.elroicall.app`. Confirm that identifier when creating the store records, before producing signed release builds. Google currently requires new personal accounts to run a closed test with at least 12 testers continuously opted in for 14 days before applying for production access; plan for this time rather than promising an immediate launch.
+Both projects use `com.elroicall.app`. Keep this identifier when creating the Elroi Calls store records; the company attribution does not require renaming the app or changing its package. Track each app's revenue and expenses separately in company bookkeeping.
+
+This records the confirmed publisher choice and prepared listing, not a completed store submission, account verification, trade-name filing, or change to company registration. The formation jurisdiction is not established by the public company pages and must not be guessed in legal or store forms.
+
+Company-name references: https://teregna.com/privacy and https://teregna.com/terms.
 
 ## Draft store listing
 
@@ -33,6 +39,8 @@ This copy describes the current free release. Replace the coming-soon sentence o
 | Field                    | Draft                                                                                                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App name                 | Elroi Calls                                                                                                                                                |
+| Publisher / legal operator | Teregna LLC; use the company's verified organization identity in both stores                                                                              |
+| Product attribution      | A product of Teregna LLC                                                                                                                                  |
 | Apple subtitle           | Watch, study & reflect                                                                                                                                     |
 | Apple promotional text   | Make room for Scripture with Bible messages, an 84-day study journey, private reflections, and a connection to Elroi Calls. Genesis cinema is coming soon. |
 | Apple keywords           | Bible,Scripture,study,Christian,faith,Genesis,reflection,prayer                                                                                            |
@@ -65,6 +73,8 @@ Use the same account to reach the existing Elroi Calls dashboard, preferences, s
 
 The free message library and Bible study are available now. Elroi Plus member films and native store subscriptions are planned for a later release; no membership is currently on sale. Video playback, online Scripture sources, and account sync require an internet connection.
 
+Elroi Calls is a product of Teregna LLC.
+
 ### Initial release notes
 
 Introducing the Elroi Calls app: Bible messages, an 84-day study journey, private account reflections, and a home for the upcoming Genesis cinema collection.
@@ -85,7 +95,7 @@ Use App Store Connect and Play Console's current screenshot specifications at up
 
 | Dependency                     | What still needs to be completed                                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Developer accounts and signing | Enrollment, verified publisher identity, store records, Android release/upload key, Apple distribution signing                                                                                               |
+| Developer accounts and signing | Verify Teregna LLC's organization accounts and legal identity, create the Elroi Calls store records, and configure Android release/upload and Apple distribution signing                                      |
 | Account deletion               | Build and verify an account-and-associated-data deletion flow in account settings and a public web deletion resource; the existing privacy email alone is not the complete store-required flow               |
 | Device verification            | Run the smoke test below on physical Android, iPhone, and iPad devices; simulator compilation is not a device runtime test                                                                                   |
 | Privacy declarations           | Review actual active providers, study/account data, user-written content, phone processing, and the configured purchase SDK; complete Apple's App Privacy and Google's Data safety forms accurately          |

@@ -56,7 +56,7 @@ Drafts are studio-only. Coming-soon stories appear without a playback button. A 
 
 ## Membership release
 
-1. Create Apple and Google developer/store records for `com.elroicall.app` and configure distribution signing.
+1. Use Teregna LLC's verified organization developer accounts to create the Elroi Calls store records for `com.elroicall.app` and configure distribution signing. Keep the Elroi Calls product name and existing identifier; see [APP_STORE_RELEASE.md](APP_STORE_RELEASE.md) for the confirmed publisher choice and listing.
 2. Configure subscription products and final prices in App Store Connect and Play Console. Link both apps to one RevenueCat project and the `elroi_plus` entitlement. Use the Supabase Auth UUID as the RevenueCat app user ID.
 3. Set the public native build keys `VITE_REVENUECAT_APPLE_KEY` and `VITE_REVENUECAT_ANDROID_KEY`. Set `REVENUECAT_SECRET_KEY` only in the Supabase Edge Function environment, never Vite or GitHub source.
 4. Publish actual member films before selling a subscription for that catalog. Test purchase, cancellation, expiration/grace period, restoration, account switching, and access from both platforms with store sandbox accounts.
