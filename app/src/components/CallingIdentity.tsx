@@ -4,7 +4,7 @@ import {Check,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
 import {Link} from 'react-router';
 import {Checkbox} from '@/components/ui/checkbox';
 import {fetchJson,SUPABASE_URL} from '@/lib/api';
-import {SUPABASE_ANON_KEY} from '@/lib/supabase';
+import {SUPABASE_ANON_KEY} from '@/lib/api';
 import {validateCallingIdentity,type CallingIdentity as Identity} from '../../../supabase/functions/_shared/call-identity';
 
 async function request(session:Session,body?:unknown):Promise<Identity>{

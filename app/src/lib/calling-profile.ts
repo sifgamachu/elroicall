@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { fetchJson, SUPABASE_URL } from './api';
-import { SUPABASE_ANON_KEY } from './supabase';
+import { SUPABASE_ANON_KEY } from './api';
 import type { CallingIdentity } from '../../../supabase/functions/_shared/call-identity';
 export type { CallingIdentity };
 export async function getCallingProfile(session:Session):Promise<CallingIdentity>{

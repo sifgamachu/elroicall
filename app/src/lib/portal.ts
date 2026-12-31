@@ -1,6 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { PORTAL_API, fetchJson } from "@/lib/api";
-import { SUPABASE_ANON_KEY } from "@/lib/supabase";
+import { SUPABASE_ANON_KEY } from "@/lib/api";
 
 export type PortalProgress = { pct?: number; label?: string; next?: string; chapters_done?: number };
 export type PortalTrack = { mode: string; active: boolean; journey_day?: number; hour_local?: number; minute_local?: number; tz?: string; days?: string; caller_name?: string; progress?: PortalProgress };

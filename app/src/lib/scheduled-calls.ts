@@ -1,6 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { ApiError, fetchJson, SUPABASE_URL } from './api';
-import { SUPABASE_ANON_KEY } from './supabase';
+import { ApiError, fetchJson, SUPABASE_ANON_KEY, SUPABASE_URL } from './api';
 export { CONTENT_TYPES, JOURNEYS, VOICES, WEEKDAYS, journeyName, localDate, validatePlan, planLabel } from '../../../supabase/functions/_shared/scheduling';
 export type { CallPlan, CallPlanInput, JourneySlug } from '../../../supabase/functions/_shared/scheduling';
 export const SCHEDULE_API = `${SUPABASE_URL}/functions/v1/scheduled-calls`;

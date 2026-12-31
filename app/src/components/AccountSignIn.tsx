@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import EmailLinkSignIn from './EmailLinkSignIn';
-import { supabase, SUPABASE_ANON_KEY } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
+import { SUPABASE_ANON_KEY } from '@/lib/api';
 import { SUPABASE_URL } from '@/lib/api';
 import { authReturnUrl, type AuthDestination, type AuthMode } from '@/lib/account-auth';
 import { passwordError, passwordIssue } from '@/lib/account-flow';

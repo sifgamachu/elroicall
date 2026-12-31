@@ -1,9 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getMoment } from "@/lib/scripture-library";
 import { useSeason } from "@/lib/seasonal-context";
-import { readingForDay } from "@/lib/autumn-readings";
+import type { AutumnReading } from "@/lib/autumn-readings";
 import { channelMessage, messagePath } from "@/lib/youtube-channel";
 
 const FOUNDATION = {
@@ -29,7 +29,18 @@ export default function RouteMeta() {
   }, [pathname, hash, key]);
 
   const moment = pathname.startsWith("/explore/") ? getMoment(pathname.split("/")[2]) : undefined;
-  const autumnReading = pathname.startsWith('/journey/') ? readingForDay(pathname.split('/')[2]) : undefined;
+  const journeyDay = pathname.startsWith('/journey/') ? pathname.split('/')[2] : undefined;
+  const [loadedReading, setLoadedReading] = useState<{ day: string; reading?: AutumnReading }>();
+  useEffect(() => {
+    if (!journeyDay) return;
+    let active = true;
+    // The 84-day plan is large; only its own pages should download it.
+    void import('@/lib/autumn-readings').then(({ readingForDay }) => {
+      if (active) setLoadedReading({ day: journeyDay, reading: readingForDay(journeyDay) });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [journeyDay]);
+  const autumnReading = loadedReading && loadedReading.day === journeyDay ? loadedReading.reading : undefined;
   const videoMessage = pathname.startsWith('/watch/') ? channelMessage(pathname.split('/')[2]) : undefined;
   const meta = pathname.startsWith('/delete-account')
     ? { title: 'Delete your account — ElroiCall', description: 'Request deletion of your ElroiCall account and associated data.', canonical: 'https://elroicall.com/delete-account/', robots: 'noindex,nofollow' }
