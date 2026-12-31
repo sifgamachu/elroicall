@@ -36,7 +36,7 @@ Native dependencies use locked versions. Android requires JDK 21 and Android SDK
 
 ## Existing account integration
 
-Password sign-in uses the existing Supabase account. App study data is owned by the same Auth user. Switching accounts remounts the private workspace before loading another person's data. Reflections and completion updates use one account-scoped RPC that preserves each field independently.
+Password sign-in uses the existing Supabase account. App study data is owned by the same Auth user. Switching accounts remounts the private workspace before loading another person's data. Reflections and completion updates use one account-scoped RPC that preserves each field independently. Writing a private reflection requires sign-in first. App sign-in returns to the originating app page (including the selected study day) through restricted, short-lived navigation metadata; private reflection text never goes into the return URL.
 
 The native app opens at `/app/`, retains the bottom navigation on existing account/calling pages, handles Android back, and opens external Scripture and policy links in the system browser. Android device backups are disabled so application session data is not included in a routine backup.
 
@@ -44,7 +44,7 @@ Native YouTube playback loads the public, script-free HTTPS wrapper `/app-player
 
 The account, calling profile, saved-note, and scheduling services accept the exact native origins used by Capacitor. Their existing token and account ownership checks remain enforced. Live native-origin preflights and unauthenticated-read rejection were verified on all four services.
 
-HTTPS deep links are accepted only for the exact `elroicall.com` host and approved routes. Store signing identities and domain association files must be configured before claiming verified universal-link support. Existing email recovery uses the website; password login remains available in the native app. No unverified third-party sign-in option has been added.
+HTTPS deep links are accepted only for the exact `elroicall.com` host and approved routes. Store signing identities and domain association files must be configured before claiming verified universal-link support. Existing email recovery uses the website; password login remains available in the native app. Google sign-in is offered on the website only when its real provider setting is enabled; native builds keep the established password/email flow until a system-browser callback is configured and tested.
 
 ## Posting videos
 
@@ -56,11 +56,11 @@ Drafts are studio-only. Coming-soon stories appear without a playback button. A 
 
 ## Membership release
 
-1. Create Apple and Google developer/store records for `com.elroicall.app` and configure distribution signing.
+1. Use Teregna LLC's verified organization developer accounts to create the Elroi Calls store records for `com.elroicall.app` and configure distribution signing. Keep the Elroi Calls product name and existing identifier; see [APP_STORE_RELEASE.md](APP_STORE_RELEASE.md) for the confirmed publisher choice and listing.
 2. Configure subscription products and final prices in App Store Connect and Play Console. Link both apps to one RevenueCat project and the `elroi_plus` entitlement. Use the Supabase Auth UUID as the RevenueCat app user ID.
 3. Set the public native build keys `VITE_REVENUECAT_APPLE_KEY` and `VITE_REVENUECAT_ANDROID_KEY`. Set `REVENUECAT_SECRET_KEY` only in the Supabase Edge Function environment, never Vite or GitHub source.
 4. Publish actual member films before selling a subscription for that catalog. Test purchase, cancellation, expiration/grace period, restoration, account switching, and access from both platforms with store sandbox accounts.
-5. Complete account-and-data deletion, privacy declarations, age ratings, physical-device checks, store screenshots, and store review. This source change does not publish the app to the App Store or Google Play.
+5. Validate the implemented `/delete-account/` flow with an authorized disposable account; see [account-deletion.md](account-deletion.md) for its precise cleanup scope and the separate legacy-data request path. Complete privacy declarations, age ratings, physical-device checks, store screenshots, and store review. This source change does not publish the app to the App Store or Google Play.
 
 Server playback revalidates the Auth token and RevenueCat entitlement for each member-film request. Expired memberships, missing verification configuration, unauthorized users, unknown access levels, and unpublished films cannot obtain signed media links. The link expires after one hour. A link already issued remains usable until expiry; DRM and immediate URL revocation are not included.
 

@@ -20,6 +20,7 @@ const BeginWell = lazy(() => import("./pages/BeginWell"));
 const Gift = lazy(() => import("./pages/Gift"));
 const GiftRedeem = lazy(() => import("./pages/GiftRedeem"));
 const MemberRoom = lazy(() => import("./pages/MemberRoom"));
+const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const AuthConfirm = lazy(() => import("./pages/AuthConfirm"));
 const ElroiApp = lazy(() => import('./pages/ElroiApp'));
 
@@ -76,6 +77,8 @@ export default function App() {
         <Route path="/about/" element={<About />} />
         <Route path="/account" element={<MemberRoom />} />
         <Route path="/account/" element={<MemberRoom />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
+        <Route path="/delete-account/" element={<DeleteAccount />} />
         <Route path="/dashboard" element={<MemberRoom />} />
         <Route path="/dashboard/" element={<MemberRoom />} />
         <Route path="/signup" element={<Navigate to="/account/?mode=signup" replace />} />

@@ -32,6 +32,9 @@ jobs:
       - name: Application and scheduled-call regression tests
         run: npm test
 
+      - name: Verify voice release source safety
+        run: node --test ../scripts/voice-source-safety.test.mjs
+
       - name: Lint
         run: npm run lint
 
@@ -39,7 +42,7 @@ jobs:
         run: npm run typecheck
 
       - name: Typecheck member and scheduling backends
-        run: ./node_modules/.bin/tsc --noEmit --strict --target es2023 --lib es2023,dom,dom.iterable --module esnext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck ../supabase/functions/scheduled-calls/service.ts ../supabase/functions/portal/service.ts ../supabase/functions/phone-scheduling/service.ts ../supabase/functions/voice/phone-scheduling.ts ../supabase/functions/continuity/service.ts ../supabase/functions/voice/continuity.ts ../supabase/functions/call-access/service.ts ../supabase/functions/_shared/call-guard.ts ../supabase/functions/media-access/service.ts
+        run: ./node_modules/.bin/tsc --noEmit --strict --target es2023 --lib es2023,dom,dom.iterable --module esnext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck ../supabase/functions/scheduled-calls/service.ts ../supabase/functions/portal/service.ts ../supabase/functions/phone-scheduling/service.ts ../supabase/functions/voice/phone-scheduling.ts ../supabase/functions/continuity/service.ts ../supabase/functions/voice/continuity.ts ../supabase/functions/call-access/service.ts ../supabase/functions/_shared/call-guard.ts ../supabase/functions/media-access/service.ts ../supabase/functions/account-deletion/service.ts
 
       - name: Install isolated database test tooling
         run: npm ci --ignore-scripts --prefix ../supabase/tests

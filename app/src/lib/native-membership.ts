@@ -57,3 +57,16 @@ export function purchaseMembership(userId: string, selected: PurchasesPackage) {
 export function restoreMembership(userId: string) {
   return withIdentity(userId, sdk => sdk.restorePurchases());
 }
+
+// Detach the SDK before deleting its server-side customer record, otherwise a
+// background refresh could recreate that record with the old account ID.
+export function forgetMembershipIdentity() {
+  const result = serial.catch(() => {}).then(async () => {
+    if (!configured) return;
+    const { Purchases } = await import('@revenuecat/purchases-capacitor');
+    await Purchases.logOut();
+    owner = null;
+  });
+  serial = result;
+  return result;
+}

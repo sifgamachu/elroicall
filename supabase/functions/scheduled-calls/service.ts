@@ -72,6 +72,15 @@ export function createSchedulingService(env: Secrets, client: typeof fetch = fet
     const response=await fetchDeadline(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`,{method:'POST',headers:{...serviceHeaders,'Content-Type':'audio/mpeg','x-upsert':'true'},body:bytes},20000,client);
     if(!response.ok) throw new Error('audio_upload_failed');
   }
+  async function removePreparedAudio(paths:string[]) {
+    if(!paths.length)return;
+    const response=await fetchDeadline(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}`,{method:'DELETE',headers:serviceHeaders,body:JSON.stringify({prefixes:paths})},20000,client);
+    if(!response.ok)throw new Error('audio_cleanup_failed');
+  }
+  async function stillPreparing(item:Job) {
+    const [current,plan]=await Promise.all([job(item.id),schedule(item.schedule_id)]);
+    return current?.status==='preparing'&&plan?.active===true;
+  }
   async function prepare(item:Job) {
     try {
       const plan=await schedule(item.schedule_id);
@@ -83,13 +92,24 @@ export function createSchedulingService(env: Secrets, client: typeof fetch = fet
       } else {
         const indexes=Array.from({length:Math.min(3,item.script_chunks.length-item.audio_paths.length)},(_,i)=>item.audio_paths.length+i);
         if(!indexes.length) throw new Error('audio_sequence_invalid');
-        const newPaths=await Promise.all(indexes.map(async index=>{
+        // Wait for every upload, including when another chunk fails. Otherwise a
+        // rejected Promise.all could mark the job queued while an upload runs.
+        const results=await Promise.allSettled(indexes.map(async index=>{
           const path=`${item.id}/${index}.mp3`;
-          await uploadAudio(path,await generateSpeech(env,plan.voice,item.script_chunks[index],client));
+          const bytes=await generateSpeech(env,plan.voice,item.script_chunks[index],client);
+          // Cancellation/deletion can happen while speech is being generated.
+          if(!await stillPreparing(item))return null;
+          await uploadAudio(path,bytes);
+          if(!await stillPreparing(item)){await removePreparedAudio([path]);return null;}
           return path;
         }));
+        const newPaths=results.flatMap(result=>result.status==='fulfilled'&&result.value?[result.value]:[]);
+        const failed=results.find(result=>result.status==='rejected');
+        if(failed){await removePreparedAudio(newPaths);throw failed.reason;}
+        if(newPaths.length!==indexes.length){await removePreparedAudio(newPaths);return;}
         const paths=[...item.audio_paths,...newPaths];
-        await db(`lesson_jobs?id=eq.${item.id}&status=eq.preparing`,'PATCH',{audio_paths:paths,status:paths.length===item.script_chunks.length?'ready':'queued',lease_until:null});
+        const saved=await db<Job[]>(`lesson_jobs?id=eq.${item.id}&status=eq.preparing`,'PATCH',{audio_paths:paths,status:paths.length===item.script_chunks.length?'ready':'queued',lease_until:null});
+        if(!saved.length)await removePreparedAudio(newPaths);
       }
     } catch(issue) {
       // Error codes only; never log topics, phone numbers, scripts, or provider bodies.
