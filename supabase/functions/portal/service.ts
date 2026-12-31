@@ -1,9 +1,10 @@
 import { withAppCors } from '../_shared/app-cors.ts';
 import { fetchDeadline, sha256, type PortalEnv } from './transport.ts';
 import { callingSetup, connectionTestIssue, requestConnectionTest } from './call-test.ts';
+import { canPlaceCallTo, outboundHourlyCap, OUTBOUND_CAP_KEY } from '../_shared/phone-policy.ts';
 import { progressFor } from './legacy-progress.ts';
 type Account={user_id:string;email:string;phone:string|null;phone_verified:boolean;pending_phone:string|null;verify_code:string|null;verify_expires:string|null;created_at:string};
-type Track={mode:string;active:boolean;journey_day:number;hour_local:number;minute_local:number;tz:string;days:string;caller_name:string|null;last_called_date:string|null};
+type Track={mode:string;active:boolean;journey_day:number;hour_local:number;minute_local:number;tz:string;days:string;last_called_date:string|null};
 class PortalError extends Error {status:number;constructor(status:number,message:string){super(message);this.status=status;}}
 const MODES=['journey','inspiration','random','sermon'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,28 +43,25 @@ export function createPortalService(env:PortalEnv,client:typeof fetch=fetch) {
    const acct=await account(user.id);
    const setup=callingSetup(env);const phoneReady=setup.verification_ready;
    if(path==='/me'&&request.method==='GET'){
-    let schedules:unknown[]=[],history:unknown[]=[],total=0,callerName:string|null=null;
+    let schedules:unknown[]=[],history:unknown[]=[],total=0;
     // An entered phone is not proof of ownership. Never read its history until verified.
     if(acct?.phone_verified&&acct.phone){
      const phone=encodeURIComponent(acct.phone);
-     const [tracks,callers]=await Promise.all([db<Track[]>(`call_schedules?phone=eq.${phone}&order=hour_local.asc,minute_local.asc`),db<{id:string;name:string|null}[]>(`callers?phone=eq.${phone}&select=id,name&limit=1`)]);
-     schedules=tracks.map(t=>({mode:t.mode,active:t.active,hour_local:t.hour_local,minute_local:t.minute_local,tz:t.tz,days:t.days,journey_day:t.journey_day,caller_name:t.caller_name,last_called_date:t.last_called_date,progress:t.active?progressFor(t.mode,(t.journey_day||0)+1):null}));
-     if(callers[0]){
-      callerName=callers[0].name;
-      const r=await fetchDeadline(`${env.SUPABASE_URL}/rest/v1/calls?caller_id=eq.${callers[0].id}&select=id,figure_name,summary,created_at&order=created_at.desc&limit=50`,{headers:{...headers,Prefer:'count=exact'}},12000,client);
-      if(!r.ok)throw new PortalError(503,'history_unavailable');
-      history=await r.json();total=Number(r.headers.get('content-range')?.split('/')[1])||history.length;
-     }
+     // Only calls made while this account held the number; earlier ones may be someone else's.
+     const [tracks,calls]=await Promise.all([db<Track[]>(`call_schedules?phone=eq.${phone}&order=hour_local.asc,minute_local.asc`),rpc<{total:number;items:unknown[]}>('portal_call_history',{p_user:user.id})]);
+     history=calls.items;total=calls.total;
+     schedules=tracks.map(t=>({mode:t.mode,active:t.active,hour_local:t.hour_local,minute_local:t.minute_local,tz:t.tz,days:t.days,journey_day:t.journey_day,last_called_date:t.last_called_date,progress:t.active?progressFor(t.mode,(t.journey_day||0)+1):null}));
     }
-    return response({email:user.email||acct?.email||'',phone:acct?.phone||null,phone_verified:acct?.phone_verified===true,pending_phone:acct?.pending_phone||null,verification_pending:Boolean(acct?.pending_phone&&acct.verify_expires&&new Date(acct.verify_expires).getTime()>Date.now()),member_since:acct?.created_at||null,caller_name:callerName,schedules,history,total_calls:total,verify_ready:phoneReady,test_call_ready:setup.test_call_ready,verify_unavailable_reason:setup.reason});
+    return response({email:user.email||acct?.email||'',phone:acct?.phone||null,phone_verified:acct?.phone_verified===true,pending_phone:acct?.pending_phone||null,verification_pending:Boolean(acct?.pending_phone&&acct.verify_expires&&new Date(acct.verify_expires).getTime()>Date.now()),member_since:acct?.created_at||null,schedules,history,total_calls:total,verify_ready:phoneReady,test_call_ready:setup.test_call_ready,verify_unavailable_reason:setup.reason});
    }
    if(path==='/test-call'&&request.method==='POST'){
     if(!phoneReady)throw new PortalError(503,'test_call_unavailable');
     const issue=connectionTestIssue(body,acct,env.TWILIO_FROM_NUMBER);if(issue)throw new PortalError(issue.status,issue.error);
+    if(!canPlaceCallTo(acct!.phone!,env))throw new PortalError(400,'country_not_supported');
     // At most one attempt per request ID within the existing hourly limiter window.
     // This is an immediate connection test, not a lesson job. Never auto-retry it.
     if(!await rpc<boolean>('lesson_rate_limit',{p_key:`test-request:${user.id}:${body.request_id}`,p_limit:1}))throw new PortalError(409,'test_already_requested');
-    await limit(`test-user:${user.id}`,3);await limit(`test-phone:${await sha256(acct!.phone!)}`,3);
+    await limit(`test-user:${user.id}`,3);await limit(`test-phone:${await sha256(acct!.phone!)}`,3);await limit(OUTBOUND_CAP_KEY,outboundHourlyCap(env));
     // Re-read ownership after rate checks so a changed number is never silently substituted.
     const latest=await account(user.id);
     if(!latest?.phone_verified||latest.phone!==acct!.phone)throw new PortalError(409,'calling_number_changed');
@@ -74,9 +72,11 @@ export function createPortalService(env:PortalEnv,client:typeof fetch=fetch) {
    if(path==='/phone'&&request.method==='POST'){
     const phone=normalizePortalPhone(body.phone);if(!phone)throw new PortalError(400,'invalid_phone');
     if(phone===env.TWILIO_FROM_NUMBER)throw new PortalError(400,'service_number_not_allowed');
+    if(!canPlaceCallTo(phone,env))throw new PortalError(400,'country_not_supported');
     if(!phoneReady)throw new PortalError(503,'verification_unavailable');
     if(body.consent!==true)throw new PortalError(400,'consent_required');
     await limit(`verify-user:${user.id}`,3);await limit(`verify-phone:${await sha256(phone)}`,3);
+    await limit(OUTBOUND_CAP_KEY,outboundHourlyCap(env));
     const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
     const hash=await sha256(`${user.id}:${phone}:${code}`);
     await rpc('portal_begin_verification',{p_user:user.id,p_email:user.email||'',p_phone:phone,p_hash:hash});

@@ -3,7 +3,7 @@ import type { Secrets } from '../_shared/providers.ts';
 import { fetchDeadline } from '../_shared/providers.ts';
 import {withAppCors} from '../_shared/app-cors.ts';
 
-const keys: (keyof Secrets)[] = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_ANON_KEY','OPENAI_API_KEY','TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','TWILIO_FROM_NUMBER','SCHEDULER_SECRET','SCHEDULED_CALLS_ENABLED','CONTENT_MODEL','SITE_ORIGIN'];
+const keys: (keyof Secrets)[] = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_ANON_KEY','OPENAI_API_KEY','TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','TWILIO_FROM_NUMBER','SCHEDULER_SECRET','SCHEDULED_CALLS_ENABLED','CONTENT_MODEL','SITE_ORIGIN','OUTBOUND_EXTRA_PREFIXES'];
 const env=Object.fromEntries(keys.map(key=>[key,Deno.env.get(key)||''])) as Secrets;
 env.TWILIO_FROM_NUMBER ||= '+18556197337';
 // The cron token itself stays in Vault. The function receives only its digest.

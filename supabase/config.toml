@@ -4,6 +4,11 @@ verify_jwt = false
 [functions.portal]
 verify_jwt = true
 
+# Twilio webhooks and the scheduler send no JWT; the handler checks their signatures
+# and secrets itself. Without this, a normal deploy rejects both.
+[functions.phone-scheduling]
+verify_jwt = false
+
 # The handler verifies the bearer with Auth, checks its live session, and requires
 # recent authentication and explicit confirmation before preparing deletion.
 [functions.account-deletion]

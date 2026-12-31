@@ -1,5 +1,6 @@
 import { CONTENT_TYPES, JOURNEYS, WEEKDAYS, escapeXml, validatePlan, type CallPlanInput } from '../_shared/scheduling.ts';
 import { equalSecret, fetchDeadline, verifyTwilio, type Secrets } from '../_shared/providers.ts';
+import { canPlaceCallTo, outboundHourlyCap, OUTBOUND_CAP_KEY } from '../_shared/phone-policy.ts';
 import { sha256 } from '../_shared/member.ts';
 
 export type PhoneDraft = { id:string; source_call_sid:string; phone:string; action:'book'|'pause_all'; plan:CallPlanInput; next_run_at:string; status:string; callback_sid:string|null; expires_at:string; schedule_id:string|null };
@@ -50,6 +51,7 @@ export function createPhoneSchedulingService(env:Secrets&{PHONE_BOOKING_VOICE_EN
   function destination(data:{direction:string;from:string;to:string}):string{
     const phone=data.direction==='inbound'&&data.to===env.TWILIO_FROM_NUMBER?data.from:data.direction==='outbound-api'&&data.from===env.TWILIO_FROM_NUMBER?data.to:'';
     if(!/^\+[1-9]\d{7,14}$/.test(phone)||phone===env.TWILIO_FROM_NUMBER)throw new Issue(403,'Please call from the number where you want to receive your lessons, with caller ID enabled.');
+    if(!canPlaceCallTo(phone,env))throw new Issue(403,'Scheduled calls are only available for United States and Canadian phone numbers right now.');
     return phone;
   }
   async function worker(){
@@ -68,6 +70,8 @@ export function createPhoneSchedulingService(env:Secrets&{PHONE_BOOKING_VOICE_EN
         // Wait for the conversation to finish; do not ring while the caller is still on the line.
         if(source.status!=='completed')continue;
         if(item.action==='book'&&!await ready())continue;
+        // Over the shared hourly cap, leave the request queued for a later tick.
+        if(!await rpc<boolean>('lesson_rate_limit',{p_key:OUTBOUND_CAP_KEY,p_limit:outboundHourlyCap(env)}))break;
         const claimed=await db<PhoneDraft[]>(`phone_booking_drafts?id=eq.${item.id}&status=eq.queued`,'PATCH',{status:'dialing'});
         if(!claimed.length)continue;
         processed++;

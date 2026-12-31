@@ -2,7 +2,7 @@
 export type PortalEnv = {
   SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string;
   TWILIO_ACCOUNT_SID: string; TWILIO_AUTH_TOKEN: string; TWILIO_FROM_NUMBER: string;
-  SITE_ORIGIN?: string;
+  SITE_ORIGIN?: string; OUTBOUND_EXTRA_PREFIXES?: string; OUTBOUND_HOURLY_CAP?: string;
 };
 export async function fetchDeadline(url: string, init: RequestInit, milliseconds = 15000, client: typeof fetch = fetch): Promise<Response> {
   const controller = new AbortController();

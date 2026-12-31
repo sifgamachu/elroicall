@@ -12,10 +12,11 @@ const verify=(n=1,right=true)=>rpc('calling_access_verify',[sid(n),salt,right?di
 const guest=n=>rpc('calling_access_verify',[sid(n),null,null,true]);
 const permit=grant=>rpc('calling_access_permit',[grant.call_sid,grant.relay_token]);
 before(async()=>{
- await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);insert into auth.users values('${owner}'),('${other}');create table portal_accounts(user_id uuid primary key references auth.users(id) on delete cascade,phone text unique,phone_verified boolean);create table member_preferences(user_id uuid primary key,duration_minutes integer);create table callers(id uuid primary key,phone text);create table calls(caller_id uuid);create table call_schedules(id uuid primary key,phone text,active boolean);create table lesson_schedules(id uuid primary key,user_id uuid,phone text,active boolean,duration_minutes integer);create table lesson_jobs(id uuid primary key,schedule_id uuid,call_sid text);`);
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);insert into auth.users values('${owner}'),('${other}');create table portal_accounts(user_id uuid primary key references auth.users(id) on delete cascade,phone text unique,phone_verified boolean,updated_at timestamptz default now());create table member_preferences(user_id uuid primary key,duration_minutes integer);create table callers(id uuid primary key,phone text);create table calls(id uuid,caller_id uuid,call_sid text,figure_name text,summary text,created_at timestamptz);create table call_sessions(call_sid text);create function account_deletion_purge(uuid) returns void language sql as 'select';create table call_schedules(id uuid primary key,phone text,active boolean);create table lesson_schedules(id uuid primary key,user_id uuid,phone text,active boolean,duration_minutes integer);create table lesson_jobs(id uuid primary key,schedule_id uuid,call_sid text);`);
  await db.exec(await readFile(new URL('../migrations/20260911022309_caller_identity.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../migrations/20261231190000_call_privacy_and_guest_budget.sql',import.meta.url),'utf8'));
 });
-beforeEach(async()=>{await db.exec('truncate calling_identities,calling_access_sessions,calling_guest_passes,portal_accounts,member_preferences,callers,calls,call_schedules,lesson_schedules,lesson_jobs cascade;update calling_security_settings set enabled=true');});
+beforeEach(async()=>{await db.exec('truncate calling_identities,calling_access_sessions,calling_guest_passes,portal_accounts,member_preferences,callers,calls,call_schedules,lesson_schedules,lesson_jobs cascade;update calling_security_settings set enabled=true,guest_daily_limit=100');});
 after(()=>db.close());
 async function member(){await db.query('insert into portal_accounts values($1,$2,true)',[owner,phone]);await save();}
 test('phone enforcement can remain off while the identity is safely stored',async()=>{
@@ -31,7 +32,7 @@ test('two pending first calls cannot both consume a guest pass',async()=>{
  await begin(1);await begin(2);assert.equal((await guest(1)).status,'guest');assert.equal((await guest(2)).status,'signup');
 });
 test('legacy call history requires signup even without a new guest-pass row',async()=>{
- await db.query('insert into callers values($1,$2)',[owner,phone]);await db.query('insert into calls values($1)',[owner]);assert.equal((await begin()).status,'signup');
+ await db.query('insert into callers values($1,$2)',[owner,phone]);await db.query('insert into calls(caller_id) values($1)',[owner]);assert.equal((await begin()).status,'signup');
 });
 test('a nickname alone or an unverified phone grants no member access',async()=>{
  await save();await db.query('insert into portal_accounts values($1,$2,false)',[owner,phone]);assert.equal((await begin()).status,'pending_guest');await db.exec('update portal_accounts set phone_verified=true');const row=await begin(2);assert.equal(row.status,'pending_pin');assert.equal(row.nickname,undefined);assert.equal((await rpc('calling_access_get',[sid(2)])).pin_digest,undefined);
@@ -59,4 +60,15 @@ test('browser roles have no direct access to PIN hashes or admission RPCs',async
 });
 test('account deletion removes its PIN and call grants',async()=>{
  await member();await begin();await verify();await db.query('delete from auth.users where id=$1',[owner]);for(const table of ['calling_identities','calling_access_sessions'])assert.equal((await db.query('select * from '+table)).rows.length,0);await db.query('insert into auth.users values($1)',[owner]);
+});
+
+test('rotating caller IDs cannot exceed the daily guest budget, and members still get through',async()=>{
+ await db.exec('update calling_security_settings set guest_daily_limit=2');
+ const numbers=['+12025550131','+12025550132','+12025550133','+12025550134'];
+ for(const n of [0,1,2])assert.equal((await begin(n+1,'inbound',null,numbers[n])).status,'pending_guest');
+ assert.equal((await guest(1)).status,'guest');assert.equal((await guest(2)).status,'guest');
+ await assert.rejects(guest(3),/Guest calls are full today/);
+ assert.equal((await begin(4,'inbound',null,numbers[3])).status,'blocked');
+ await member();assert.equal((await begin(5)).status,'pending_pin');
+ await db.exec("update calling_guest_passes set used_at=now()-interval '25 hours'");assert.equal((await begin(6,'inbound',null,'+12025550135')).status,'pending_guest');
 });

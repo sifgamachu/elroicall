@@ -21,7 +21,8 @@ before(async () => {
     create table auth.sessions(id uuid primary key, user_id uuid references auth.users on delete cascade, not_after timestamptz);
     create schema storage;
     create table storage.objects(bucket_id text, name text, owner_id text);
-    create table public.portal_accounts(user_id uuid primary key references auth.users on delete cascade, phone text, phone_verified boolean default false);
+    create table public.portal_accounts(user_id uuid primary key references auth.users on delete cascade, phone text, phone_verified boolean default false, updated_at timestamptz default now());
+    create table public.callers(id uuid primary key default gen_random_uuid(), phone text);
     create table public.lesson_schedules(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade, active boolean default true, next_run_at timestamptz, paused_at timestamptz);
     create table public.lesson_jobs(id uuid primary key default gen_random_uuid(), schedule_id uuid references public.lesson_schedules on delete cascade, status text, lease_until timestamptz, call_sid text, finished_at timestamptz);
     create table public.phone_booking_drafts(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade, schedule_id uuid references lesson_schedules on delete set null, phone text, status text, source_call_sid text, callback_sid text);
@@ -29,8 +30,9 @@ before(async () => {
     create table public.member_memory_settings(user_id uuid primary key references auth.users on delete cascade, enabled boolean default true);
     create table public.member_memory_handoffs(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade, call_sid text);
     create table public.calling_access_sessions(call_sid text primary key, user_id uuid references auth.users on delete cascade, status text, expires_at timestamptz, deadline_at timestamptz);
-    create table public.calling_guest_passes(call_sid text primary key, phone_hash text);
-    create table public.calls(call_sid text primary key, summary text);
+    create table public.calling_guest_passes(call_sid text primary key, phone_hash text, used_at timestamptz default now());
+    create table public.calling_security_settings(id boolean primary key default true);insert into public.calling_security_settings values(true);
+    create table public.calls(id uuid primary key default gen_random_uuid(), call_sid text unique, caller_id uuid, figure_name text, summary text, created_at timestamptz default now());
     create table public.call_sessions(call_sid text primary key, from_phone text, summary text);
     create table public.elroi_media(storage_path text);
     grant usage on schema public,storage to service_role;
@@ -41,9 +43,10 @@ before(async () => {
   }
   await db.exec('grant all on all tables in schema public to service_role;');
   await db.exec(await readFile(new URL('../migrations/20261231013334_account_deletion.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../migrations/20261231190000_call_privacy_and_guest_budget.sql', import.meta.url), 'utf8'));
 });
 beforeEach(async () => {
-  await db.exec('reset role; truncate auth.users, storage.objects, call_schedules, calls, call_sessions, calling_guest_passes, elroi_media cascade;');
+  await db.exec('reset role; truncate auth.users, storage.objects, call_schedules, callers, calls, call_sessions, calling_guest_passes, elroi_media cascade;');
   await query('insert into auth.users values($1),($2)', [user, other]);
   await query('insert into auth.sessions(id,user_id) values($1,$2)', [session, user]);
   await db.exec('update account_deletion_settings set revenuecat_required=true;');
@@ -125,7 +128,7 @@ test('manifest includes only owned audio namespaces and storage objects, and fla
 test('purge deletes proven call-SID ownership while leaving unrelated phone-only history intact', async () => {
   await query("insert into calling_access_sessions(call_sid,user_id,status) values($1,$2,'ended')", [call, user]);
   for (const sid of [call, otherCall]) {
-    await query('insert into calls values($1,$2)', [sid, 'private']);
+    await query('insert into calls(call_sid,summary) values($1,$2)', [sid, 'private']);
     await query("insert into call_sessions values($1,'+12025550123','private')", [sid]);
   }
   await prepare(); await db.exec('set role service_role;'); await query('select account_deletion_purge($1)', [user]);
@@ -143,4 +146,19 @@ test('hard Auth deletion cascades sensitive rows and marker without blocking sch
   assert.equal((await query('select * from account_deletion_requests')).rows.length, 0);
   assert.equal((await query('select * from phone_booking_drafts')).rows.length, 0);
   assert.deepEqual((await query('select id from lesson_schedules')).rows, [{ id: theirs.id }]);
+});
+
+test('deletion removes calls the member made on their number, and leaves an earlier holder\'s alone', async () => {
+  const phone = '+12025550123';
+  const caller = (await query('insert into callers(phone) values($1) returning id', [phone])).rows[0].id;
+  await query('insert into portal_accounts(user_id,phone,phone_verified) values($1,$2,true)', [user, phone]);
+  await query("insert into calls(call_sid,caller_id,summary,created_at) values($1,$2,'before',now()-interval '1 year'),($3,$2,'mine',now()+interval '1 minute')", [otherCall, caller, call]);
+  await query("insert into call_sessions(call_sid,summary) values($1,'before'),($2,'mine')", [otherCall, call]);
+  await assert.rejects(query('select account_deletion_purge($1)', [user]), /not ready/);
+  await prepare();
+  await db.exec('set role service_role;');
+  await query('select account_deletion_purge($1)', [user]);
+  await db.exec('reset role;');
+  assert.deepEqual((await query('select summary from calls')).rows, [{ summary: 'before' }]);
+  assert.deepEqual((await query('select summary from call_sessions')).rows, [{ summary: 'before' }]);
 });

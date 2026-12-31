@@ -1,5 +1,6 @@
 import { escapeXml, JOURNEYS, splitSpeech, type CallPlanInput, type Voice } from './scheduling.ts';
-export type Secrets = { SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY: string; SUPABASE_ANON_KEY: string; OPENAI_API_KEY: string; TWILIO_ACCOUNT_SID: string; TWILIO_AUTH_TOKEN: string; TWILIO_FROM_NUMBER: string; SCHEDULER_SECRET: string; SCHEDULED_CALLS_ENABLED: string; SCHEDULER_SECRET_SHA256?: string; CONTENT_MODEL?: string; SITE_ORIGIN?: string };
+import { canPlaceCallTo } from './phone-policy.ts';
+export type Secrets = { SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY: string; SUPABASE_ANON_KEY: string; OPENAI_API_KEY: string; TWILIO_ACCOUNT_SID: string; TWILIO_AUTH_TOKEN: string; TWILIO_FROM_NUMBER: string; SCHEDULER_SECRET: string; SCHEDULED_CALLS_ENABLED: string; SCHEDULER_SECRET_SHA256?: string; CONTENT_MODEL?: string; SITE_ORIGIN?: string; OUTBOUND_EXTRA_PREFIXES?: string; OUTBOUND_HOURLY_CAP?: string; PIN_PEPPER?: string };
 export async function fetchDeadline(url: string, init: RequestInit, milliseconds = 35000, client: typeof fetch = fetch): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), milliseconds);
@@ -77,6 +78,7 @@ export function lessonTwiml(audioUrl: string, actionUrl: string, welcome = false
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="dtmf" numDigits="1" timeout="${welcome ? 8 : 1}" method="POST" action="${escapeXml(actionUrl)}" actionOnEmptyResult="true"><Play>${escapeXml(audioUrl)}</Play></Gather><Hangup/></Response>`;
 }
 export async function placeCall(env: Secrets, phone: string, jobId: string, client: typeof fetch = fetch): Promise<string> {
+  if (!canPlaceCallTo(phone, env)) throw new Error('call_rejected_country');
   const base = `${env.SUPABASE_URL}/functions/v1/scheduled-calls`;
   const form = new URLSearchParams({ To: phone, From: env.TWILIO_FROM_NUMBER, Url: `${base}/voice/start?job=${jobId}`, Method: 'POST', StatusCallback: `${base}/voice/status?job=${jobId}`, StatusCallbackMethod: 'POST', StatusCallbackEvent: 'completed', Timeout: '25', TimeLimit: '1200', Record: 'false' });
   // No automatic retries: a timeout can mean Twilio accepted the call.
