@@ -1,6 +1,7 @@
 import { createAccountAuth, type AuthTokens } from './account-auth';
 import { SUPABASE_URL } from './api';
-import { SUPABASE_ANON_KEY, supabase } from './supabase';
+import { SUPABASE_ANON_KEY } from './api';
+import { supabase } from './supabase';
 
 export const accountAuth = createAccountAuth({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
 export async function acceptAccountSession(tokens: AuthTokens) {

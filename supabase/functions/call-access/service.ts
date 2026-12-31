@@ -30,7 +30,7 @@ export function createCallAccessService(env:Env,client:typeof fetch=fetch){
    if(!Number.isInteger(body.revision)||body.revision<0)throw new Failure(400,'Refresh your calling identity before saving.');
    if(!await rpc<boolean>('lesson_rate_limit',{p_key:`calling-identity:${user.id}`,p_limit:10}))throw new Failure(429,'Please wait before changing your calling PIN again.');
    const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
-   const digest=await pinDigest(body.pin,salt,user.id,env.SUPABASE_SERVICE_ROLE_KEY);
+   const digest=await pinDigest(body.pin,salt,user.id,env.PIN_PEPPER||env.SUPABASE_SERVICE_ROLE_KEY);
    return json(await rpc<CallingIdentity>('calling_identity_save',{p_user:user.id,p_nickname:body.nickname.trim(),p_salt:salt,p_digest:digest,p_revision:body.revision}));
   }catch(e){return json({error:e instanceof Failure?e.message:'Your calling identity is unavailable. Please try again.'},e instanceof Failure?e.status:503);}
  },env.SITE_ORIGIN);

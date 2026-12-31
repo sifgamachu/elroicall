@@ -5,7 +5,7 @@ export function patchVoiceCallingIdentity(source){
  if(source.includes('createCallGuard'))throw Error('Calling identity already installed');
  const replace=(before,after)=>{if(source.split(before).length!==2)throw Error('Calling identity anchor changed: '+before.slice(0,65));source=source.replace(before,after);};
  source='import {createCallGuard, remainingSeconds, type CallPermit} from "../_shared/call-guard.ts";\nimport {CALL_SECURITY_INSTRUCTIONS} from "../_shared/call-identity.ts";\n'+source;
- replace('const PRECURTAIN =',`const callGuard = createCallGuard({SUPABASE_URL:SB_URL,SUPABASE_SERVICE_ROLE_KEY:SB_KEY,TWILIO_ACCOUNT_SID:TW_SID,TWILIO_AUTH_TOKEN:TW_TOKEN,TWILIO_FROM_NUMBER:TW_FROM});
+ replace('const PRECURTAIN =',`const callGuard = createCallGuard({SUPABASE_URL:SB_URL,SUPABASE_SERVICE_ROLE_KEY:SB_KEY,TWILIO_ACCOUNT_SID:TW_SID,TWILIO_AUTH_TOKEN:TW_TOKEN,TWILIO_FROM_NUMBER:TW_FROM,PIN_PEPPER:Deno.env.get("PIN_PEPPER") ?? ""});
 const PRECURTAIN =`);
  replace('  const closed = new Promise<void>((resolve) => {',`  let callAccess: CallPermit | null = null;
   let secureCall = false;

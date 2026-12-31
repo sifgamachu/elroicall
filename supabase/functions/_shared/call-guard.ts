@@ -2,7 +2,7 @@ import {fetchDeadline,verifyTwilio} from './providers.ts';
 import {escapeXml} from './scheduling.ts';
 import {callOpening,pinDigest,PIN_NOTICE,PIN_SETUP_NOTICE,SIGNUP_NOTICE} from './call-identity.ts';
 
-export type GuardEnv={SUPABASE_URL:string;SUPABASE_SERVICE_ROLE_KEY:string;TWILIO_ACCOUNT_SID:string;TWILIO_AUTH_TOKEN:string;TWILIO_FROM_NUMBER:string};
+export type GuardEnv={SUPABASE_URL:string;SUPABASE_SERVICE_ROLE_KEY:string;TWILIO_ACCOUNT_SID:string;TWILIO_AUTH_TOKEN:string;TWILIO_FROM_NUMBER:string;PIN_PEPPER?:string};
 export type CallPermit={call_sid:string;phone:string;kind:'inbound'|'outbound'|'lesson';context_id:string|null;user_id:string|null;status:string;duration_minutes:number;relay_token:string;deadline_at:string|null;pin_salt?:string;nickname?:string};
 type CarrierCall={sid:string;account_sid:string;from:string;to:string;direction:string;status:string;start_time:string};
 const SID=/^CA[0-9a-f]{32}$/i;
@@ -81,7 +81,7 @@ export function createCallGuard(env:GuardEnv,client:typeof fetch=fetch){
    if(guest&&digits!=='1')return {response:stop('Your guest call has not started. Goodbye for now.')};
    if(!['pending_guest','pending_pin'].includes(access.status))return {response:challenge(access,options.callback)};
    // Malformed PIN attempts count too. No PIN is sent to an AI or placed in a URL.
-   const digest=!guest&&/^\d{6}$/.test(digits)&&access.pin_salt&&access.user_id?await pinDigest(digits,access.pin_salt,access.user_id,env.SUPABASE_SERVICE_ROLE_KEY):null;
+   const digest=!guest&&/^\d{6}$/.test(digits)&&access.pin_salt&&access.user_id?await pinDigest(digits,access.pin_salt,access.user_id,env.PIN_PEPPER||env.SUPABASE_SERVICE_ROLE_KEY):null;
    const result=await rpc<CallPermit>('calling_access_verify',{p_call:sid,p_salt:access.pin_salt||null,p_digest:digest,p_guest:guest});
    if(result.status==='wrong_pin')return {response:challenge(access,options.callback,true)};
    if(result.status==='locked')return {response:stop('We could not verify your PIN. Please wait 15 minutes before trying again, or reset your calling PIN in your signed in dashboard.')};

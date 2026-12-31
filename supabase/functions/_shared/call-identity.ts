@@ -9,7 +9,8 @@ export function validateCallingIdentity(nickname:unknown,pin:unknown):string|nul
 }
 export function hex(bytes:ArrayBuffer|Uint8Array):string {return Array.from(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
 // The server-held pepper prevents a database-only leak from enabling PIN guessing.
-// Rotating the service key requires members to set a new calling PIN.
+// PIN_PEPPER keeps PINs working when the service key is rotated. It must match in
+// call-access and voice. Before the first rotation, set it to the current service key.
 export async function pinDigest(pin:string,salt:string,userId:string,pepper:string):Promise<string>{
  if(!pepper||! /^[0-9a-f]{32}$/.test(salt)||!/^\d{6}$/.test(pin))throw Error('Invalid PIN configuration');
  const enc=new TextEncoder();
